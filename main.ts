@@ -30,9 +30,24 @@ const outputPath = join(outputDir, "entry.txt");
 writeFileSync(outputPath, ENTRY, "utf8");
 
 // Read back and verify byte-for-byte before reporting success.
-const written = readFileSync(outputPath, "utf8");
-if (written !== ENTRY) {
-  fail("read-back mismatch: entry.txt does not equal the expected text");
+// Byte-level comparison: compare the raw Buffer against the expected
+// UTF-8 encoding, so no decoding/normalisation can mask a difference.
+const written = readFileSync(outputPath);
+const expected = Buffer.from(ENTRY, "utf8");
+if (!written.equals(expected)) {
+  fail("read-back mismatch: entry.txt bytes do not equal the expected text");
+}
+// Reinforce the gate on the bytes actually on disk: exact character count,
+// single line, no trailing newline or other whitespace.
+if (written.length !== ENTRY.length) {
+  fail(`read-back length ${written.length} does not match ${ENTRY.length}`);
+}
+if (written.includes(0x0a) || written.includes(0x0d)) {
+  fail("read-back contains a newline");
+}
+const decoded = written.toString("utf8");
+if (decoded.length !== ENTRY.length || /\s/.test(decoded)) {
+  fail("read-back is not a single word with no spaces or newlines");
 }
 
 console.log(`wrote ${ENTRY.length} characters to ${outputPath}`);
